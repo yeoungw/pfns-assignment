@@ -6,6 +6,7 @@ import sys
 import json
 import socket
 import struct
+import localmon     # import the part 1 of the assignment
 
 serverIP = "127.0.0.1"
 serverPort = 7777
@@ -58,9 +59,16 @@ if mode == "-r":
         request = recvMessage(connectSock)
         print("Received:", request)
 
+        # get the network info from part 1
+        reply = {}
+        reply["hostname"] = localmon.getHostname()
+        reply["interfaces"] = localmon.getInterfaces()
+        reply["addresses"] = localmon.getAddresses()
+        reply["routes"] = localmon.getRoutes()
+
         # send the reply (2 = response)
-        reply = {"hostname": "test"}
         sendMessage(connectSock, 2, reply)
+        print("sent network info")
 
         connectSock.close()
 
@@ -76,6 +84,6 @@ elif mode == "-t":
 
     # receive the reply
     reply = recvMessage(clientSock)
-    print("Server reply:", reply)
+    print("Hostname:", reply["hostname"]) # test get hostname
 
     clientSock.close()
