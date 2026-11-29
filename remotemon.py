@@ -5,9 +5,30 @@ Remote Network Monitor (Assignment Part 2)
 import sys
 import json
 import socket
+import struct
 
 serverIP = "127.0.0.1"
 serverPort = 7777
+
+
+def sendMessage(sock, msgType, data):
+    dataStr = json.dumps(data)
+    dataOutBytes = dataStr.encode('UTF-8')
+
+    # header
+    header = struct.pack("!BI", msgType, len(dataOutBytes))
+    sock.sendall(header + dataOutBytes)
+
+
+def recvMessage(sock):
+    # read the 5 byte header
+    header = sock.recv(5)
+    msgType, length = struct.unpack("!BI", header)
+
+    dataInBytes = sock.recv(length)
+    dataStr = dataInBytes.decode('UTF-8')
+    return json.loads(dataStr)
+
 
 mode = sys.argv[1] # check first argument
 
@@ -23,16 +44,12 @@ if mode == "-r":
         print("Connection with", addr)
 
         # receive the request
-        dataInBytes = connectSock.recv(1024)
-        requestStr = dataInBytes.decode('UTF-8')
-        request = json.loads(requestStr)
+        request = recvMessage(connectSock)
         print("Received:", request)
 
-        # send the reply
+        # send the reply (2 = response)
         reply = {"hostname": "test"}
-        replyStr = json.dumps(reply)
-        dataOutBytes = replyStr.encode('UTF-8')
-        connectSock.sendall(dataOutBytes)
+        sendMessage(connectSock, 2, reply)
 
         connectSock.close()
 
@@ -42,17 +59,12 @@ elif mode == "-t":
     clientSock.connect((serverIP, serverPort))
     print("Connected to", serverIP, "port", serverPort)
 
-    # send the request
+    # send the request (1 = request)
     request = {"request": "network"}
-    requestStr = json.dumps(request)
-    dataOutBytes = requestStr.encode('UTF-8')
-    clientSock.sendall(dataOutBytes)
-    print("Sent", len(dataOutBytes), "bytes to server") # check bytes size
+    sendMessage(clientSock, 1, request)
 
     # receive the reply
-    dataInBytes = clientSock.recv(1024)
-    replyStr = dataInBytes.decode('UTF-8')
-    reply = json.loads(replyStr)
+    reply = recvMessage(clientSock)
     print("Server reply:", reply)
 
     clientSock.close()
