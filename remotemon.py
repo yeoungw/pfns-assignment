@@ -6,7 +6,7 @@ import sys
 import json
 import socket
 import struct
-import localmon     # my p1art 1 functions
+import localmon     # my part 1 functions
 
 serverIP = "127.0.0.1"
 serverPort = 7777
@@ -35,11 +35,26 @@ def recvAll(sock, length): # lesson 7
 def recvMessage(sock):
     # read the 5 byte header
     header = recvAll(sock, 5)
+    
+    if len(header) != 5:    # check header length
+        return "invalid header"
     msgType, length = struct.unpack("!BI", header)
 
+    if msgType != 1 and msgType != 2:   
+        return "unsupported message type"
+    
+    if length > 1000000:       # fixed max 1 MB
+        return "invalid length"
+
     dataInBytes = recvAll(sock, length)
-    dataStr = dataInBytes.decode('UTF-8')
-    return json.loads(dataStr)
+    if len(dataInBytes) != length:
+        return "incomplete message"
+
+    try:
+        dataStr = dataInBytes.decode('UTF-8')
+        return json.loads(dataStr)
+    except Exception:
+        return "malformed JSON"
 
 
 mode = sys.argv[1] # check first argument
@@ -55,35 +70,47 @@ if mode == "-r":
         connectSock, addr = serverSock.accept()
         print("Connection with", addr)
 
-        # receive the request
-        request = recvMessage(connectSock)
-        print("Received:", request)
+        try:
+            # receive the request and check it
+            request = recvMessage(connectSock)
+            print("Received:", request)
 
-        # get the network info using the Part 1 functions
-        reply = {}
-        reply["hostname"] = localmon.getHostname()
-        reply["interfaces"] = localmon.getInterfaces()
-        reply["addresses"] = localmon.getAddresses()
-        reply["routes"] = localmon.getRoutes()
+            if request != {"request": "network"}:
+                print("Bad request")
+            else:
+                # get the network info using part 1 functions
+                reply = {}
+                reply["hostname"] = localmon.getHostname()
+                reply["interfaces"] = localmon.getInterfaces()
+                reply["addresses"] = localmon.getAddresses()
+                reply["routes"] = localmon.getRoutes()
 
-        # send the reply (2 = response)
-        sendMessage(connectSock, 2, reply)
-        print("Sent network info")
+                # send the reply (2 = response)
+                sendMessage(connectSock, 2, reply)
+                print("sent network info")
+
+        except Exception as err:
+            print("Error:", err)
 
         connectSock.close()
 
 elif mode == "-t":
     # this is the client
     clientSock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    clientSock.connect((serverIP, serverPort))
-    print("Connected to", serverIP, "port", serverPort)
+    try:
+        clientSock.connect((serverIP, serverPort))
+        print("Connected to", serverIP, "port", serverPort)
 
-    # send the request (1 = request)
-    request = {"request": "network"}
-    sendMessage(clientSock, 1, request)
+        # send the request (1 = request)
+        request = {"request": "network"}
+        sendMessage(clientSock, 1, request)
 
-    # receive the reply
-    reply = recvMessage(clientSock)
+        # receive the reply
+        reply = recvMessage(clientSock)
+
+    except OSError as err:          # connection fail (lesson 9)
+        print("Connection failed:", err)
+
     clientSock.close()
 
     # display and save using part 1 functions
@@ -93,3 +120,4 @@ elif mode == "-t":
     # show how many bytes of json received
     replyBytes = json.dumps(reply).encode('UTF-8')
     print("received", len(replyBytes), "bytes of JSON")
+    print("run successfully")
