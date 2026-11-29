@@ -20,12 +20,23 @@ def sendMessage(sock, msgType, data):
     sock.sendall(header + dataOutBytes)
 
 
+def recvAll(sock, length): # lesson 7
+    # keep receiving until we have exactly length bytes
+    data = b''
+    while len(data) < length:
+        moreData = sock.recv(length - len(data))
+        if not moreData:        # connection closed
+            break
+        data += moreData
+    return data
+
+
 def recvMessage(sock):
     # read the 5 byte header
-    header = sock.recv(5)
+    header = recvAll(sock, 5)
     msgType, length = struct.unpack("!BI", header)
 
-    dataInBytes = sock.recv(length)
+    dataInBytes = recvAll(sock, length)
     dataStr = dataInBytes.decode('UTF-8')
     return json.loads(dataStr)
 
